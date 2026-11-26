@@ -94,6 +94,16 @@
       restarted publisher.
     <reconnectable>true</reconnectable>
     -->
+    <!--
+      Optional, default 1. Seconds between the times this module requests from
+      HELICS. Fractions down to the time delta of 0.01 seconds are allowed.
+    <step-time>1</step-time>
+    -->
+    <!--
+      Optional, default 60. Send every subscribed value to the other modules on
+      each Nth step and only the changed ones in between.
+    <full-status-steps>60</full-status-steps>
+    -->
     <subscription>
       <key>OpenDSS/line-650632.kW</key>
       <type>double</type>
