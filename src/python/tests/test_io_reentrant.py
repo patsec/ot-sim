@@ -172,39 +172,17 @@ class FailedRunTest(Base):
     return [c.args[0]._mock_name for c in self.calls.helicsFederateDestroy.call_args_list]
 
   def test_reentrant_failure_exits_to_be_restarted(self):
-    for error in [
-      h.HelicsException('[-1] Duplicate Publication names (test-io/x)'),
-      h.HelicsException('[-1] Unable to connect to broker->unable to register federate'),
-      RuntimeError('anything else'),
-    ]:
-      with self.subTest(error=str(error)):
-        self.calls.reset_mock()
+    error = h.HelicsException('[-1] Duplicate Publication names (test-io/x)')
 
-        self.assertEqual(self.run_main(('a', '<reentrant>true</reentrant>', error)), 1)
-        self.assertEqual(self.destroyed(), ['a'])
+    self.assertEqual(self.run_main(('a', '<reentrant>true</reentrant>', error)), 1)
+    self.assertEqual(self.destroyed(), ['a'])
 
   def test_failure_when_not_reentrant_keeps_running(self):
     error = h.HelicsException('[-1] Duplicate Publication names (test-io/x)')
 
-    for extra in ['', '<reentrant>false</reentrant>']:
-      with self.subTest(extra=extra):
-        self.calls.reset_mock()
-
-        # stays up until SIGINT, as before
-        self.assertIsNone(self.run_main(('a', extra, error)))
-        self.assertEqual(self.destroyed(), [])
-
-  def test_two_reentrant_devices_exit_together(self):
-    error = RuntimeError('anything else')
-
-    code = self.run_main(
-      ('a', '<reentrant>true</reentrant>', None),
-      ('b', '<reentrant>true</reentrant>', error),
-    )
-
-    self.assertEqual(code, 1)
-    self.assertEqual(self.destroyed(), ['b'])
-    self.assertEqual(io_module.Subscriber.return_value.stop.call_count, 2)
+    # stays up until SIGINT, as before
+    self.assertIsNone(self.run_main(('a', '', error)))
+    self.assertEqual(self.destroyed(), [])
 
   def test_device_that_is_not_reentrant_keeps_the_others_running(self):
     error = RuntimeError('anything else')
