@@ -73,6 +73,14 @@ class IO(HelicsFederate):
 
     HelicsFederate.federate_name = name
 
+    # Join the federation again under the same name after a restart.
+    self.reentrant = el.findtext('reentrant', default='false').lower() in ['true', 'yes', '1']
+
+    HelicsFederate.federate_info_reentrant = self.reentrant
+
+    # what ended the HELICS thread, if it failed
+    self.error: typing.Optional[Exception] = None
+
     start = el.findtext('start-time', default=1)
     end   = el.findtext('end-time',   default=3600)
 
@@ -151,7 +159,15 @@ class IO(HelicsFederate):
     self.metrics.start(self.pusher, self.name)
 
     # run HELICS helper in a thread
-    threading.Thread(target=self.run, daemon=True).start()
+    threading.Thread(target=self.run_helics, daemon=True).start()
+
+
+  def run_helics(self: IO):
+    try:
+      self.run()
+    except Exception as ex:
+      self.error = ex
+      raise
 
 
   def stop(self: IO):
@@ -298,7 +314,30 @@ def main():
     waiter.set()
 
   signal.signal(signal.SIGINT, handler)
-  waiter.wait()
+
+  # A reentrant federate can join again after the CPU module restarted the
+  # module, so when its HELICS thread fails, exit to be restarted. The restart
+  # takes down every device of the module, so do it only when all of them can
+  # join again; otherwise a failed device stays stopped as before.
+  restart = all(device.reentrant for device in devices)
+
+  def failed() -> typing.List[IO]:
+    return [device for device in devices if device.error is not None] if restart else []
+
+  while not waiter.wait(1):
+    if failed():
+      break
+
+  stopped = failed()
+
+  for device in stopped:
+    device.destroy()
 
   for device in devices:
     device.stop()
+
+  if stopped:
+    for device in stopped:
+      print(f'HELICS federate of {device.name} failed, exiting to be restarted: {device.error}', flush=True)
+
+    sys.exit(1)
