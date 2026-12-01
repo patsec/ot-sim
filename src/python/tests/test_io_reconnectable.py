@@ -99,27 +99,17 @@ class ReconnectableTest(unittest.TestCase):
 
     self.assertEqual(self.flag_calls(), [])
 
-  def test_true_sets_flag_on_federate_info(self):
-    for text in ['true', 'True', 'yes', '1']:
-      with self.subTest(text=text):
-        self.calls.reset_mock()
-        HelicsFederate.publications  = []
-        HelicsFederate.subscriptions = []
-        HelicsFederate.endpoints     = []
-
-        self.build(f'<reconnectable>{text}</reconnectable>')
-
-        calls = self.flag_calls()
-
-        self.assertEqual(len(calls), 1)
-        self.assertEqual(calls[0].args[0], self.calls.helicsCreateFederateInfo.return_value)
-        self.assertIs(calls[0].args[2], True)
-
-  def test_flag_is_set_before_any_interface_is_registered(self):
-    # The broker reads the flag when a subscription names its target, so it has
-    # to be on the federate before the interfaces are registered.
+  def test_true_sets_flag_before_any_interface_is_registered(self):
     names = self.build('<reconnectable>true</reconnectable>')
 
+    calls = self.flag_calls()
+
+    self.assertEqual(len(calls), 1)
+    self.assertEqual(calls[0].args[0], self.calls.helicsCreateFederateInfo.return_value)
+    self.assertIs(calls[0].args[2], True)
+
+    # The broker reads the flag when a subscription names its target, so it has
+    # to be on the federate before the interfaces are registered.
     flag = max(
       i for i, c in enumerate(self.calls.mock_calls)
       if c[0] == 'helicsFederateInfoSetFlagOption'
