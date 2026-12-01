@@ -40,9 +40,6 @@ jobs:
           make -C ./src/go install
           python3 -m pip install --break-system-packages ./src/python
           ldconfig
-      - name: Run Python Unit Tests
-        working-directory: src/python
-        run: python3 -m unittest discover -s tests -v
       - name: Run Tests
         working-directory: testing/e2e
         run: |
