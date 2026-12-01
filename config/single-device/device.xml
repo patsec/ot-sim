@@ -75,6 +75,13 @@
   <io name="helics-federate">
     <broker-endpoint>localhost</broker-endpoint>
     <federate-name>ot-sim-io</federate-name>
+    <!--
+      Optional, default false. When a federate this module subscribes to leaves
+      and rejoins the federation, connect to its new publications instead of
+      keeping the last value read. This marks every interface of the module
+      (subscriptions, publications and endpoints) as reconnectable.
+    <reconnectable>true</reconnectable>
+    -->
     <subscription>
       <key>OpenDSS/line-650632.kW</key>
       <type>double</type>

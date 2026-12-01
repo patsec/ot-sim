@@ -79,6 +79,11 @@ class IO(HelicsFederate):
     HelicsFederate.start_time = int(start)
     HelicsFederate.end_time   = int(end)
 
+    # Take up the publications of a federate that rejoined the federation.
+    reconnectable = el.findtext('reconnectable', default='false')
+
+    HelicsFederate.federate_info_reconnectable = reconnectable.lower() in ['true', 'yes', '1']
+
     real_time = el.findtext('real-time', default='true')
 
     HelicsFederate.federate_info_real_time = real_time.lower() in ['true', 'yes', '1']
