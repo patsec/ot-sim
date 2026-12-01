@@ -35,33 +35,26 @@ class Subscriber:
   def stop(self: Subscriber) -> None:
     self.running = False
 
-    # Ending the context wakes the thread, which closes its socket; term()
-    # returns once it has. ZeroMQ sockets must not be closed from another
-    # thread.
+    self.socket.close()
     self.ctx.term()
 
     self.thread.join()
 
   def __run(self: Subscriber, topic: str) -> None:
-    try:
-      self.socket.setsockopt(zmq.SUBSCRIBE, topic.encode())
+    self.socket.setsockopt(zmq.SUBSCRIBE, topic.encode())
 
-      while self.running:
-        data = self.socket.recv_multipart()
+    while self.running:
+      data = self.socket.recv_multipart()
 
-        # this should never happen...
-        if data[0].decode() != topic:
-          continue
+      # this should never happen...
+      if data[0].decode() != topic:
+        continue
 
-        env = json.loads(data[1])
+      env = json.loads(data[1])
 
-        if env['kind'] == 'Status':
-          for handler in self.status_handlers:
-            handler(env)
-        elif env['kind'] == 'Update':
-          for handler in self.update_handlers:
-            handler(env)
-    except zmq.ContextTerminated:
-      pass
-    finally:
-      self.socket.close()
+      if env['kind'] == 'Status':
+        for handler in self.status_handlers:
+          handler(env)
+      elif env['kind'] == 'Update':
+        for handler in self.update_handlers:
+          handler(env)
