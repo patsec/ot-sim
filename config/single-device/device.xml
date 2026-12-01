@@ -74,6 +74,15 @@
   </dnp3>
   <io name="helics-federate">
     <broker-endpoint>localhost</broker-endpoint>
+    <!--
+      Optional, default false. Let this module join the federation again under
+      the same name after the CPU module restarted it. The brokers have to
+      accept federates that join late (helics_broker with the dynamic option).
+      When the module's HELICS federate fails, the module then exits so the
+      CPU module restarts it; with several io blocks, only when all of them
+      are reentrant.
+    <reentrant>true</reentrant>
+    -->
     <federate-name>ot-sim-io</federate-name>
     <subscription>
       <key>OpenDSS/line-650632.kW</key>

@@ -82,6 +82,7 @@ class HelicsFederate(object):
     federate_info_core_name:        str = ""
     federate_info_core_init_string: str = "--federates=1"
     federate_info_core_type:        str = "zmq"
+    federate_info_reentrant:        bool = False
 
     federate_info_time_delta: float = 0.01
     federate_info_real_time:  bool  = True
@@ -225,6 +226,17 @@ class HelicsFederate(object):
             h.helics_property_int_log_level,
             log_level
         )
+
+        # A restarted federate takes over the name of the one that died. The
+        # brokers have to accept federates that join late.
+        if self.federate_info_reentrant:
+            self.log('setting federate reentrant to True', helper=True)
+
+            h.helicsFederateInfoSetFlagOption(
+                self._federate_info,
+                h.helics_flag_reentrant,
+                True
+            )
 
     def _setup_publications(self):
         for p in self.publications:
@@ -482,6 +494,11 @@ class HelicsFederate(object):
                     f'got subscribed value {d} of type {s.type} for topic {s.name} at time {self.current_time}',
                     helper=True
                 )
+
+    def destroy(self):
+        # Leave the federation at once, so the brokers do not wait for a
+        # timeout to drop the federate.
+        h.helicsFederateDestroy(self._federate)
 
     def cleanup(self):
         self.log('starting cleanup', helper=True)
