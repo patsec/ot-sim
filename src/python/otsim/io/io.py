@@ -287,7 +287,16 @@ def main():
   devices: typing.List[IO] = []
 
   for io in root.findall('io'):
-    device = IO(pub, pull, io)
+    try:
+      device = IO(pub, pull, io)
+    except BaseException:
+      # The message bus threads of the devices started so far would keep the
+      # process alive, and it would hang instead of exiting with the error.
+      for started in devices:
+        started.stop()
+
+      raise
+
     device.start()
 
     devices.append(device)
