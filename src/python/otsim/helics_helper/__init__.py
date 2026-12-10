@@ -79,6 +79,7 @@ class HelicsFederate(object):
     subscriptions: List[Subscription] = []
     endpoints:     List[Endpoint]     = []
 
+    federate_info_reconnectable:    bool = False
     federate_info_core_name:        str = ""
     federate_info_core_init_string: str = "--federates=1"
     federate_info_core_type:        str = "zmq"
@@ -174,6 +175,18 @@ class HelicsFederate(object):
             self._federate_info,
             self.federate_info_core_init_string
         )
+
+        # A publisher that leaves and rejoins registers new publications. The
+        # broker only links them to the inputs of a federate that asked for it
+        # before registering them; without it an input keeps its last value.
+        if self.federate_info_reconnectable:
+            self.log('setting federate reconnectable to True', helper=True)
+
+            h.helicsFederateInfoSetFlagOption(
+                self._federate_info,
+                h.helics_handle_option_reconnectable,
+                True
+            )
 
         self.log(f'setting federate time delta to {self.federate_info_time_delta}', helper=True)
 
