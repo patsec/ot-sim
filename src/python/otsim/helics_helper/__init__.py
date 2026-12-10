@@ -83,6 +83,7 @@ class HelicsFederate(object):
     federate_info_core_name:        str = ""
     federate_info_core_init_string: str = "--federates=1"
     federate_info_core_type:        str = "zmq"
+    federate_info_reentrant:        bool = False
 
     federate_info_time_delta: float = 0.01
     federate_info_real_time:  bool  = True
@@ -96,6 +97,8 @@ class HelicsFederate(object):
 
     def __init__(self, **kwargs):
         self.current_time = -1
+
+        self._disconnected = False
 
         self.values   = Values()
         self.messages = Messages()
@@ -239,6 +242,17 @@ class HelicsFederate(object):
             log_level
         )
 
+        # A restarted federate takes over the name of the one that died. The
+        # brokers have to accept federates that join late.
+        if self.federate_info_reentrant:
+            self.log('setting federate reentrant to True', helper=True)
+
+            h.helicsFederateInfoSetFlagOption(
+                self._federate_info,
+                h.helics_flag_reentrant,
+                True
+            )
+
     def _setup_publications(self):
         for p in self.publications:
             self.log(f'setting up publication {p}', helper=True)
@@ -321,6 +335,10 @@ class HelicsFederate(object):
                     self.log(f'granted time {granted_time}', helper=True)
 
                 self.current_time = granted_time
+
+            if self._disconnected:
+                self.log('federate disconnected', helper=True)
+                return
 
             self.action_pre_request_time()
 
@@ -497,21 +515,19 @@ class HelicsFederate(object):
                     helper=True
                 )
 
+    def disconnect(self):
+        # Leave the federation from another thread. A time request waiting in
+        # this federate's thread then returns, and so does run().
+        self._disconnected = True
+
+        h.helicsFederateDisconnect(self._federate)
+
     def cleanup(self):
+        # Only this federate: a process can run several, so closing the HELICS
+        # library is not up to one of them. pyhelics frees the federate and its
+        # info when they are garbage collected.
         self.log('starting cleanup', helper=True)
 
         h.helicsFederateFinalize(self._federate)
-
-        self.log('finished federate Finalize', helper=True)
-
-        h.helicsFederateInfoFree(self._federate)
-
-        self.log('finished federate InfoFree', helper=True)
-
-        h.helicsFederateFree(self._federate_info)
-
-        self.log('finished federate Free', helper=True)
-
-        h.helicsCloseLibrary()
 
         self.log('finished cleanup', helper=True)
