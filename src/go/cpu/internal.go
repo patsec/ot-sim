@@ -36,26 +36,24 @@ func (this CPU) internalHandler(topic, msg string) error {
 
 		if control.List {
 			for _, mod := range modules {
-				if mod.canceler == nil {
-					results[mod.name] = "disabled"
-				} else {
+				if mod.enabled() {
 					results[mod.name] = "enabled"
+				} else {
+					results[mod.name] = "disabled"
 				}
 			}
 		}
 
 		for _, name := range control.Enable {
 			if mod, ok := modules[name]; ok {
-				if mod.canceler == nil {
-					if err := StartModule(mod.ctx, mod); err == nil {
-						results[mod.name] = "enabled"
-					} else {
-						log.Printf("[CPU] [ERROR] failed to enable module %s: %v\n", name, err)
-
-						errs[mod.name] = err.Error()
-					}
-				} else {
+				if err := StartModule(mod.ctx, mod); errors.Is(err, errModuleEnabled) {
 					errs[mod.name] = "already enabled"
+				} else if err != nil {
+					log.Printf("[CPU] [ERROR] failed to enable module %s: %v\n", name, err)
+
+					errs[mod.name] = err.Error()
+				} else {
+					results[mod.name] = "enabled"
 				}
 			} else {
 				errs[name] = "does not exist"
@@ -64,9 +62,7 @@ func (this CPU) internalHandler(topic, msg string) error {
 
 		for _, name := range control.Disable {
 			if mod, ok := modules[name]; ok {
-				if mod.canceler != nil {
-					close(mod.canceler)
-
+				if mod.disable() {
 					results[mod.name] = "disabled"
 				} else {
 					errs[mod.name] = "already disabled"
