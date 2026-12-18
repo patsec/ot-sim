@@ -30,6 +30,7 @@ bool Server::Init(const std::string& id, const opendnp3::IPEndpoint endpoint, co
             nullptr
         );
     } catch (std::exception& e) {
+        std::cerr << "ERROR: starting DNP3 server " << id << ": " << e.what() << std::endl;
         return false;
     }
 
@@ -46,6 +47,7 @@ bool Server::Init(const std::string& id, const opendnp3::SerialSettings serial, 
             nullptr
         );
     } catch (std::exception& e) {
+        std::cerr << "ERROR: starting DNP3 server " << id << ": " << e.what() << std::endl;
         return false;
     }
 

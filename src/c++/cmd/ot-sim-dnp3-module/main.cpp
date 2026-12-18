@@ -1,5 +1,6 @@
 #include <condition_variable>
 #include <csignal>
+#include <cstdlib>
 #include <iostream>
 #include <mutex>
 #include <thread>
@@ -109,7 +110,7 @@ int main(int argc, char** argv) {
   BOOST_FOREACH(pt::ptree::value_type &v, tree) {
     if (v.first.compare("ot-sim") != 0) {
       std::cerr << "ERROR: missing root 'ot-sim' element in XML config" << std::endl;
-      return 1;
+      std::exit(1);
     }
 
     std::string pubEndpoint;
@@ -174,7 +175,9 @@ int main(int argc, char** argv) {
           auto mode = device.get<std::string>("endpoint.<xmlattr>.accept-mode", "CloseNew");
           auto acceptMode = opendnp3::ServerAcceptModeSpec::from_string(mode);
 
-          server->Init(name, ip_endpoint, acceptMode);
+          if (!server->Init(name, ip_endpoint, acceptMode)) {
+            std::exit(1);
+          }
         }
 
         if (device.get_child_optional("serial")) {
@@ -186,7 +189,7 @@ int main(int argc, char** argv) {
             settings.deviceName = serial.get<std::string>("device");
           } catch (pt::ptree_bad_path&) {
             std::cerr << "ERROR: missing serial device setting for DNP3 server" << std::endl;
-            return 1;
+            std::exit(1);
           }
 
           settings.baud     = serial.get<int>("baud-rate", 115200);
@@ -194,7 +197,9 @@ int main(int argc, char** argv) {
           settings.stopBits = opendnp3::StopBitsSpec().from_string(serial.get<std::string>("stop-bits", "One"));
           settings.parity   = opendnp3::ParitySpec().from_string(serial.get<std::string>("parity", "None"));
 
-          server->Init(name, settings);
+          if (!server->Init(name, settings)) {
+            std::exit(1);
+          }
         }
 
         auto outstations = device.equal_range("outstation");
@@ -409,7 +414,9 @@ int main(int argc, char** argv) {
 
           auto ip_endpoint = opendnp3::IPEndpoint(ip, port);
 
-          client->Init(name, ip_endpoint, listener);
+          if (!client->Init(name, ip_endpoint, listener)) {
+            std::exit(1);
+          }
         }
 
         if (device.get_child_optional("serial")) {
@@ -421,7 +428,7 @@ int main(int argc, char** argv) {
             settings.deviceName = serial.get<std::string>("device");
           } catch (pt::ptree_bad_path&) {
             std::cerr << "ERROR: missing serial device setting for DNP3 client" << std::endl;
-            return 1;
+            std::exit(1);
           }
 
           settings.baud     = serial.get<int>("baud-rate", 115200);
@@ -429,7 +436,9 @@ int main(int argc, char** argv) {
           settings.stopBits = opendnp3::StopBitsSpec().from_string(serial.get<std::string>("stop-bits", "One"));
           settings.parity   = opendnp3::ParitySpec().from_string(serial.get<std::string>("parity", "None"));
 
-          client->Init(name, settings, listener);
+          if (!client->Init(name, settings, listener)) {
+            std::exit(1);
+          }
         }
 
         auto masters = device.equal_range("master");
@@ -554,7 +563,7 @@ int main(int argc, char** argv) {
         listeners.push_back(listener);
       } else {
         std::cerr << "ERROR: invalid mode provided for DNP3 config" << std::endl;
-        return 1;
+        std::exit(1);
       }
 
       sub->Start("RUNTIME");
