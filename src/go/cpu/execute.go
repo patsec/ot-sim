@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -30,7 +32,11 @@ const (
 	RESTART_DELAY_MAX = 60 * time.Second
 )
 
+var errModuleEnabled = errors.New("module already enabled")
+
 type module struct {
+	sync.Mutex
+
 	ctx      context.Context
 	name     string
 	path     string
@@ -61,6 +67,29 @@ func (this *module) init(ctx context.Context) {
 	this.initialized = true
 }
 
+func (this *module) enabled() bool {
+	this.Lock()
+	defer this.Unlock()
+
+	return this.canceler != nil
+}
+
+// disable stops the module's process and returns false if the module is
+// already disabled.
+func (this *module) disable() bool {
+	this.Lock()
+	defer this.Unlock()
+
+	if this.canceler == nil {
+		return false
+	}
+
+	close(this.canceler)
+	this.canceler = nil
+
+	return true
+}
+
 var (
 	hostname string
 	modules  = make(map[string]*module)
@@ -77,6 +106,13 @@ func init() {
 // StartModule starts the process for another module and monitors it to make
 // sure it doesn't die, restarting it if it does.
 func StartModule(ctx context.Context, mod *module) error {
+	mod.Lock()
+	defer mod.Unlock()
+
+	if mod.canceler != nil {
+		return errModuleEnabled
+	}
+
 	// Reset PATH env variable just in case it's modified with a working
 	// directory below. This way, the PATH doesn't grow unnecessarily with
 	// possible duplicates.
@@ -110,12 +146,24 @@ func StartModule(ctx context.Context, mod *module) error {
 		return fmt.Errorf("module executable does not exist at %s", mod.path)
 	}
 
-	modules[mod.name] = mod
+	cancel := make(chan struct{})
+	mod.canceler = cancel
 
 	otsim.Waiter.Add(1)
 
 	go func() {
 		defer otsim.Waiter.Done()
+
+		// However the supervisor ends, the module is no longer enabled, unless
+		// a newer start already replaced this one.
+		defer func() {
+			mod.Lock()
+			defer mod.Unlock()
+
+			if mod.canceler == cancel {
+				mod.canceler = nil
+			}
+		}()
 
 		var (
 			elasticClient *http.Client
@@ -154,9 +202,25 @@ func StartModule(ctx context.Context, mod *module) error {
 			stdout, _ := cmd.StdoutPipe()
 			stderr, _ := cmd.StderrPipe()
 
+			// Holding the lock from the check through cmd.Start means a disable
+			// either lands first, and the module isn't launched, or after, and the
+			// select below stops the process it started.
+			mod.Lock()
+
+			select {
+			case <-cancel:
+				mod.Unlock()
+				log.Printf("[CPU] %s module has been disabled\n", mod.name)
+				return
+			default:
+			}
+
 			log.Printf("[CPU] starting %s module\n", mod.name)
 
-			if err := cmd.Start(); err != nil {
+			err := cmd.Start()
+			mod.Unlock()
+
+			if err != nil {
 				log.Printf("[CPU] [ERROR] starting %s module: %v\n", mod.name, err)
 				return
 			}
@@ -248,8 +312,6 @@ func StartModule(ctx context.Context, mod *module) error {
 				wait <- err
 			}()
 
-			mod.canceler = make(chan struct{})
-
 			select {
 			case err := <-wait:
 				if err, ok := err.(*exec.ExitError); ok {
@@ -266,20 +328,16 @@ func StartModule(ctx context.Context, mod *module) error {
 				select {
 				case <-time.After(delay):
 					continue
-				case <-mod.canceler:
+				case <-cancel:
 					log.Printf("[CPU] %s module has been disabled\n", mod.name)
-					mod.canceler = nil
-
 					return
 				case <-ctx.Done():
 					log.Printf("[CPU] %s module has stopped\n", mod.name)
 					return
 				}
-			case <-mod.canceler:
+			case <-cancel:
 				log.Printf("[CPU] disabling %s module\n", mod.name)
 				cmd.Process.Signal(syscall.SIGTERM)
-
-				mod.canceler = nil
 
 				select {
 				case <-wait: // SIGTERM *should* cause cmd to exit
