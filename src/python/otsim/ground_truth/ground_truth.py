@@ -72,7 +72,7 @@ class GroundTruth:
         if self.labels:
           doc['labels'] = self.labels
 
-        resp = requests.post(f'{self.elastic}/{index}/_doc', data=json.dumps(doc), headers=headers)
+        resp = requests.post(f'{self.elastic}/{index}/_doc', data=json.dumps(doc), headers=headers, timeout=10)
 
         if not resp.ok:
           print(f'ERROR: sending data to Elastic - (HTTP Status {resp.status_code}) -- {resp.text}')
@@ -95,7 +95,7 @@ class GroundTruth:
       }
     }
 
-    resp = requests.put(f'{self.elastic}/_index_template/{self.index_base}', data=json.dumps(template), headers=headers)
+    resp = requests.put(f'{self.elastic}/_index_template/{self.index_base}', data=json.dumps(template), headers=headers, timeout=10)
 
     if not resp.ok:
       print(f'ERROR: creating index template in Elastic - (HTTP Status {resp.status_code}) -- {resp.text}')
@@ -134,7 +134,21 @@ def main():
     waiter.set()
 
   signal.signal(signal.SIGINT, handler)
-  waiter.wait()
+
+  # An error in a status handler, such as Elastic not answering, ends that
+  # module's subscriber thread. Exit then so the CPU module restarts this one,
+  # instead of staying up and sending nothing.
+  failed = False
+
+  while not waiter.wait(1):
+    failed = not all(module.subscriber.thread.is_alive() for module in modules)
+
+    if failed:
+      break
 
   for module in modules:
     module.stop()
+
+  if failed:
+    print('ERROR: ground truth stopped sending to Elastic, exiting to be restarted', flush=True)
+    sys.exit(1)
