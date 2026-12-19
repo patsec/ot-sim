@@ -1,3 +1,5 @@
+#include <iostream>
+
 #include "subscriber.hpp"
 #include "nlohmann/json.hpp"
 
@@ -65,10 +67,12 @@ void Subscriber::run(const std::string& topic) {
       continue;
     }
 
-    std::stringstream str(msg.to_string());
-
-    json j;
-    str >> j;
+    // Drop a bad envelope rather than let it take the whole module down.
+    auto j = json::parse(msg.to_string(), nullptr, false);
+    if (j.is_discarded()) {
+      std::cerr << "ERROR: dropping unparsable envelope on topic " << topic << std::endl;
+      continue;
+    }
 
     if (j["kind"] == "Status") {
       auto env = j.get<Envelope<Status>>();
