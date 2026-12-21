@@ -246,10 +246,10 @@ func (this *APIServer) handleModules(w http.ResponseWriter, r *http.Request) {
 	results := make(map[string]string)
 
 	for _, mod := range modules {
-		if mod.canceler == nil {
-			results[mod.name] = "disabled"
-		} else {
+		if mod.enabled() {
 			results[mod.name] = "enabled"
+		} else {
+			results[mod.name] = "disabled"
 		}
 	}
 
@@ -270,16 +270,13 @@ func (this *APIServer) handleEnableModule(w http.ResponseWriter, r *http.Request
 	)
 
 	if mod, ok := modules[name]; ok {
-		if mod.canceler != nil {
+		if err := StartModule(mod.ctx, mod); errors.Is(err, errModuleEnabled) {
 			http.Error(w, "module already enabled", http.StatusBadRequest)
+		} else if err != nil {
+			log.Printf("[CPU] [ERROR] failed to enable module %s: %v\n", name, err)
+
+			http.Error(w, "failed to enable module", http.StatusInternalServerError)
 		} else {
-			if err := StartModule(mod.ctx, mod); err != nil {
-				log.Printf("[CPU] [ERROR] failed to enable module %s: %v\n", name, err)
-
-				http.Error(w, "failed to enable module", http.StatusInternalServerError)
-				return
-			}
-
 			w.WriteHeader(http.StatusNoContent)
 		}
 	} else {
@@ -295,12 +292,10 @@ func (this *APIServer) handleDisableModule(w http.ResponseWriter, r *http.Reques
 	)
 
 	if mod, ok := modules[name]; ok {
-		if mod.canceler == nil {
-			http.Error(w, "module already disabled", http.StatusBadRequest)
-		} else {
-			close(mod.canceler)
-
+		if mod.disable() {
 			w.WriteHeader(http.StatusNoContent)
+		} else {
+			http.Error(w, "module already disabled", http.StatusBadRequest)
 		}
 	} else {
 		http.Error(w, "module not found", http.StatusBadRequest)
