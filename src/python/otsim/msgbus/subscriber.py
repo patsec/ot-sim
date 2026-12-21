@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import json, threading, typing, zmq
+import json, sys, threading, typing, zmq
 
 from otsim.msgbus.envelope import Envelope
 
@@ -53,7 +53,12 @@ class Subscriber:
         if data[0].decode() != topic:
           continue
 
-        env = json.loads(data[1])
+        # Drop a bad envelope rather than let it end the thread.
+        try:
+          env = json.loads(data[1])
+        except ValueError:
+          print(f'ERROR: dropping unparsable envelope on topic {topic}', file=sys.stderr, flush=True)
+          continue
 
         if env['kind'] == 'Status':
           for handler in self.status_handlers:
