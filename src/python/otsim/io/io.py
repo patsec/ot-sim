@@ -31,6 +31,8 @@ class IO(HelicsFederate):
       return DataType.boolean
     elif typ == 'double':
       return DataType.double
+    elif typ == 'vector':
+      return DataType.vector
     else:
       return None
 
@@ -214,12 +216,22 @@ class IO(HelicsFederate):
 
       if not tag: continue
 
-      value = float(v)
+      if isinstance(v, list):
+        for i, x in enumerate(v):
+          element = f'{tag}_{i}'
+          value   = float(x)
 
-      if not full and self.sent.get(tag) == value: continue
+          if not full and self.sent.get(element) == value: continue
 
-      self.sent[tag] = value
-      points.append({'tag': tag, 'value': value, 'ts': 0})
+          self.sent[element] = value
+          points.append({'tag': element, 'value': value, 'ts': 0})
+      else:
+        value = float(v)
+
+        if not full and self.sent.get(tag) == value: continue
+
+        self.sent[tag] = value
+        points.append({'tag': tag, 'value': value, 'ts': 0})
 
     self.metrics.incr_metric_by('helics_sub_count', len(data))
 
