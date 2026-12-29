@@ -32,7 +32,8 @@ struct Point {
 using Points = std::vector<Point>;
 
 struct Status {
-  Points measurements {};
+  Points                   measurements {};
+  std::vector<std::string> invalid      {}; // tags whose last value no longer holds
 };
 
 struct Update {
@@ -102,7 +103,20 @@ void from_json(const json& j, Envelope<T>& e) {
 }
 
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Point, tag, value, ts)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Status, measurements)
+
+inline void to_json(json& j, const Status& s) {
+  j["measurements"] = s.measurements;
+
+  if (!s.invalid.empty()) {
+    j["invalid"] = s.invalid;
+  }
+}
+
+inline void from_json(const json& j, Status& s) {
+  j.at("measurements").get_to(s.measurements);
+  s.invalid = j.value("invalid", std::vector<std::string>{});
+}
+
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Update, updates, recipient, confirm)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Confirmation, confirm, errors)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Metric, kind, name, desc, value)

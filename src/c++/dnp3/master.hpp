@@ -10,6 +10,7 @@
 #include "msgbus/envelope.hpp"
 
 #include "opendnp3/master/CommandSet.h"
+#include "opendnp3/master/DefaultMasterApplication.h"
 #include "opendnp3/master/IMaster.h"
 #include "opendnp3/master/ISOEHandler.h"
 #include "opendnp3/master/MasterStackConfig.h"
@@ -19,7 +20,7 @@
 namespace otsim {
 namespace dnp3 {
 
-class Master : public opendnp3::ISOEHandler, public std::enable_shared_from_this<Master> {
+class Master : public opendnp3::ISOEHandler, public opendnp3::IMasterApplication, public std::enable_shared_from_this<Master> {
 public:
   static std::shared_ptr<Master> Create(std::string id, Pusher pusher) {
     return std::make_shared<Master>(id, pusher);
@@ -213,9 +214,21 @@ public:
 
   // END ISOEHandler Implementation
 
+  // BEGIN IMasterApplication Implementation
+
+  virtual void OnTaskComplete(const opendnp3::TaskInfo& info) override;
+  virtual void OnClose() override { PushAllInvalid(); }
+  virtual opendnp3::UTCTimestamp Now() override { return opendnp3::DefaultMasterApplication().Now(); }
+
+  // END IMasterApplication Implementation
+
 private:
+  void PushAllInvalid();
+  void PushInvalid(const std::vector<std::string>& tags);
+
   std::string   id;
   std::uint16_t address;
+  bool          timedOut {false};
 
   Pusher pusher;
 

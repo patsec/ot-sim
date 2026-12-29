@@ -105,7 +105,7 @@ void Outstation::Run() {
         auto lock = std::unique_lock<std::mutex>(pointsMu);
 
         auto point = points.at(tag);
-        builder.Update(opendnp3::Binary(point.value != 0), addr);
+        builder.Update(opendnp3::Binary(point.value != 0, Quality(tag)), addr);
 
         if (changed.count(tag)) {
           std::cout << fmt::format("[{}] updated binary input {} to {}", config.id, addr, point.value) << std::endl;
@@ -121,7 +121,7 @@ void Outstation::Run() {
         auto lock = std::unique_lock<std::mutex>(pointsMu);
 
         auto point = points.at(tag);
-        builder.Update(opendnp3::BinaryOutputStatus(point.value != 0), addr);
+        builder.Update(opendnp3::BinaryOutputStatus(point.value != 0, Quality(tag)), addr);
 
         if (changed.count(tag)) {
           std::cout << fmt::format("[{}] updated binary output {} to {}", config.id, addr, point.value) << std::endl;
@@ -137,7 +137,7 @@ void Outstation::Run() {
         auto lock = std::unique_lock<std::mutex>(pointsMu);
 
         auto point = points.at(tag);
-        builder.Update(opendnp3::Analog(point.value, opendnp3::Flags(1), opendnp3::DNPTime(point.ts)), addr);
+        builder.Update(opendnp3::Analog(point.value, Quality(tag), opendnp3::DNPTime(point.ts)), addr);
 
         if (changed.count(tag)) {
           std::cout << fmt::format("[{}] updated analog input {} to {}", config.id, addr, point.value) << std::endl;
@@ -153,7 +153,7 @@ void Outstation::Run() {
         auto lock = std::unique_lock<std::mutex>(pointsMu);
 
         auto point = points.at(tag);
-        builder.Update(opendnp3::AnalogOutputStatus(point.value, opendnp3::Flags(1), opendnp3::DNPTime(point.ts)), addr);
+        builder.Update(opendnp3::AnalogOutputStatus(point.value, Quality(tag), opendnp3::DNPTime(point.ts)), addr);
 
         if (changed.count(tag)) {
           std::cout << fmt::format("[{}] updated analog output {} to {}", config.id, addr, point.value) << std::endl;
@@ -294,8 +294,19 @@ void Outstation::HandleMsgBusStatus(const otsim::msgbus::Envelope<otsim::msgbus:
       }
 
       points[p.tag] = p;
+      lost.erase(p.tag);
     }
   }
+
+  auto lock = std::unique_lock<std::mutex>(pointsMu);
+
+  for (auto &tag : env.contents.invalid) {
+    lost.insert(tag);
+  }
+}
+
+opendnp3::Flags Outstation::Quality(const std::string& tag) {
+  return opendnp3::Flags(static_cast<std::uint8_t>(lost.count(tag) ? opendnp3::AnalogQuality::COMM_LOST : opendnp3::AnalogQuality::ONLINE));
 }
 
 uint16_t Outstation::ColdRestart() {

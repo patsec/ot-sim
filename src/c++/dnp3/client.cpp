@@ -4,7 +4,6 @@
 #include "client.hpp"
 
 #include "opendnp3/ConsoleLogger.h"
-#include "opendnp3/master/DefaultMasterApplication.h"
 
 namespace otsim {
 namespace dnp3 {
@@ -54,7 +53,7 @@ std::shared_ptr<Master> Client::AddMaster(std::string id, std::uint16_t local, s
     auto master = Master::Create(id, pusher);
     auto config = master->BuildConfig(local, remote, timeout);
 
-    auto iMaster = channel->AddMaster(id, master, opendnp3::DefaultMasterApplication::Create(), config);
+    auto iMaster = channel->AddMaster(id, master, master, config);
 
     master->SetIMaster(iMaster);
     masters[remote] = master;
