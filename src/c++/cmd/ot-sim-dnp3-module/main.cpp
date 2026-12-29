@@ -245,7 +245,7 @@ int main(int argc, char** argv) {
                   continue;
               }
 
-              auto egvar = point.get<std::string>("egvar", "Group2Var2");
+              auto egvar = point.get<std::string>("egvar", "Group2Var1");
 
               try {
                   p.evariation = opendnp3::EventBinaryVariationSpec::from_string(egvar);
@@ -334,7 +334,7 @@ int main(int argc, char** argv) {
                   continue;
               }
 
-              auto egvar = point.get<std::string>("egvar", "Group11Var2");
+              auto egvar = point.get<std::string>("egvar", "Group11Var1");
 
               try {
                   p.evariation = opendnp3::EventBinaryOutputStatusVariationSpec::from_string(egvar);
