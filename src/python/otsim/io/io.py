@@ -214,7 +214,7 @@ class IO(HelicsFederate):
     for k, v in data.items():
       tag = self.tags[k]
 
-      if not tag: continue
+      if not tag or v is None: continue
 
       if isinstance(v, list):
         for i, x in enumerate(v):
