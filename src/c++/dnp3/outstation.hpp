@@ -123,6 +123,8 @@ protected:
   // END ICommandHandler Implementation
 
 private:
+  opendnp3::Flags Quality(const std::string& tag);
+
   OutstationConfig config;
   OutstationRestartConfig restartConfig;
 
@@ -138,6 +140,7 @@ private:
 
   std::set<std::string> tags;
   std::map<std::string, otsim::msgbus::Point> points; // only tags with a value; opendnp3 marks the others RESTART
+  std::set<std::string> lost; // tags with a value that no longer holds
   std::set<std::string> changedTags;
   std::mutex pointsMu;
 

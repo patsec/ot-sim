@@ -7,6 +7,11 @@
 namespace otsim {
 namespace dnp3 {
 
+// These two bits mean the same for every kind of point.
+static bool HasNoValue(const opendnp3::Flags& flags) {
+  return flags.IsSet(opendnp3::BinaryQuality::RESTART) || flags.IsSet(opendnp3::BinaryQuality::COMM_LOST);
+}
+
 Master::Master(std::string id, Pusher pusher) : id(id), pusher(pusher) {}
 
 void Master::HandleMsgBusUpdate(const otsim::msgbus::Envelope<otsim::msgbus::Update>& env) {
@@ -27,7 +32,8 @@ void Master::HandleMsgBusUpdate(const otsim::msgbus::Envelope<otsim::msgbus::Upd
 
 void Master::Process(const opendnp3::HeaderInfo& info, const opendnp3::ICollection<opendnp3::Indexed<opendnp3::Binary>>& values) {
   values.ForeachItem([&](const opendnp3::Indexed<opendnp3::Binary>& value) {
-    if (value.value.flags.IsSet(opendnp3::BinaryQuality::RESTART)) {
+    if (HasNoValue(value.value.flags)) {
+      PushInvalid({GetBinaryTag(value.index)});
       return;
     }
 
@@ -59,7 +65,8 @@ void Master::Process(const opendnp3::HeaderInfo& info, const opendnp3::ICollecti
 
 void Master::Process(const opendnp3::HeaderInfo& info, const opendnp3::ICollection<opendnp3::Indexed<opendnp3::BinaryOutputStatus>>& values) {
   values.ForeachItem([&](const opendnp3::Indexed<opendnp3::BinaryOutputStatus>& value) {
-    if (value.value.flags.IsSet(opendnp3::BinaryOutputStatusQuality::RESTART)) {
+    if (HasNoValue(value.value.flags)) {
+      PushInvalid({GetBinaryTag(value.index, true)});
       return;
     }
 
@@ -91,7 +98,8 @@ void Master::Process(const opendnp3::HeaderInfo& info, const opendnp3::ICollecti
 
 void Master::Process(const opendnp3::HeaderInfo& info, const opendnp3::ICollection<opendnp3::Indexed<opendnp3::Analog>>& values) {
   values.ForeachItem([&](const opendnp3::Indexed<opendnp3::Analog>& value) {
-    if (value.value.flags.IsSet(opendnp3::AnalogQuality::RESTART)) {
+    if (HasNoValue(value.value.flags)) {
+      PushInvalid({GetAnalogTag(value.index)});
       return;
     }
 
@@ -123,7 +131,8 @@ void Master::Process(const opendnp3::HeaderInfo& info, const opendnp3::ICollecti
 
 void Master::Process(const opendnp3::HeaderInfo& info, const opendnp3::ICollection<opendnp3::Indexed<opendnp3::AnalogOutputStatus>>& values) {
   values.ForeachItem([&](const opendnp3::Indexed<opendnp3::AnalogOutputStatus>& value) {
-    if (value.value.flags.IsSet(opendnp3::AnalogOutputStatusQuality::RESTART)) {
+    if (HasNoValue(value.value.flags)) {
+      PushInvalid({GetAnalogTag(value.index, true)});
       return;
     }
 
@@ -151,6 +160,36 @@ void Master::Process(const opendnp3::HeaderInfo& info, const opendnp3::ICollecti
       std::cout << fmt::format("[{}] data manager in master missing tag for analog output at address {}", id, value.index) << std::endl;
     }
   });
+}
+
+void Master::OnTaskComplete(const opendnp3::TaskInfo& info) {
+  if (info.result == opendnp3::TaskCompletion::FAILURE_RESPONSE_TIMEOUT) {
+    timedOut = true;
+    PushAllInvalid();
+  } else if (info.result == opendnp3::TaskCompletion::SUCCESS && timedOut) {
+    // Event scans only bring points that changed, so read them all once.
+    timedOut = false;
+    master->ScanClasses(opendnp3::ClassField(opendnp3::ClassField::CLASS_0), shared_from_this());
+  }
+}
+
+void Master::PushAllInvalid() {
+  std::vector<std::string> tags;
+
+  for (const auto& addrToTag : {binaryInputTags, binaryOutputTags, analogInputTags, analogOutputTags}) {
+    for (const auto& kv : addrToTag) {
+      tags.push_back(kv.second);
+    }
+  }
+
+  PushInvalid(tags);
+}
+
+void Master::PushInvalid(const std::vector<std::string>& tags) {
+  otsim::msgbus::Status contents = {.invalid = tags};
+  auto env = otsim::msgbus::NewEnvelope(id, contents);
+
+  pusher->Push("RUNTIME", env);
 }
 
 } // namespace dnp3
