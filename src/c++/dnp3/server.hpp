@@ -12,11 +12,11 @@ namespace dnp3 {
 
 class Server : public std::enable_shared_from_this<Server> {
 public:
-  static std::shared_ptr<Server> Create(const std::uint16_t cold) {
-    return std::make_shared<Server>(cold);
+  static std::shared_ptr<Server> Create(const std::uint16_t cold, const bool reset) {
+    return std::make_shared<Server>(cold, reset);
   }
 
-  Server(const std::uint16_t cold);
+  Server(const std::uint16_t cold, const bool reset);
   ~Server() {};
 
   bool Init(const std::string& id, const opendnp3::IPEndpoint endpoint, const opendnp3::ServerAcceptMode acceptMode = opendnp3::ServerAcceptMode::CloseNew);
@@ -34,6 +34,7 @@ private:
   std::shared_ptr<opendnp3::IChannel> channel;       // TCPServer channel
 
   std::uint16_t coldRestartSecs;
+  bool coldRestartResetOutputs;
 
   // Keep track of warm restart delay and binary/analog points per-outstation.
   // The key is the outstation local address.

@@ -161,8 +161,9 @@ int main(int argc, char** argv) {
       if (mode.compare("server") == 0) {
         std::cout << fmt::format("configuring DNP3 server {}", name) << std::endl;
 
-        auto cold   = device.get<uint16_t>("cold-start-delay", 180);
-        auto server = otsim::dnp3::Server::Create(cold);
+        auto cold   = device.get<uint16_t>("cold-restart-delay", 180);
+        auto reset  = device.get<std::string>("cold-restart-reset-outputs", "false") == "true";
+        auto server = otsim::dnp3::Server::Create(cold, reset);
 
         if (device.get_child_optional("endpoint")) {
           auto endpoint = device.get<std::string>("endpoint");
