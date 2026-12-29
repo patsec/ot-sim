@@ -15,7 +15,7 @@
 namespace otsim {
 namespace dnp3 {
 
-Server::Server(const std::uint16_t cold) : coldRestartSecs(cold)
+Server::Server(const std::uint16_t cold, const bool reset) : coldRestartSecs(cold), coldRestartResetOutputs(reset)
 {
     manager.reset(new opendnp3::DNP3Manager(std::thread::hardware_concurrency(), opendnp3::ConsoleLogger::Create()));
 }
@@ -98,7 +98,10 @@ void Server::HandleColdRestart(std::uint16_t outstation) {
 
         auto outstation = kv.second;
 
-        outstation->ResetOutputs();
+        if (coldRestartResetOutputs) {
+            outstation->ResetOutputs();
+        }
+
         outstation->Disable();
     }
 
