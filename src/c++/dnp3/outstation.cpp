@@ -169,7 +169,7 @@ void Outstation::Run() {
 
 bool Outstation::AddBinaryInput(BinaryInputPoint point) {
   binaryInputs[point.address] = point;
-  points[point.tag] = otsim::msgbus::Point{point.tag, 0.0, 0};
+  tags.insert(point.tag);
 
   return true;
 }
@@ -178,14 +178,14 @@ bool Outstation::AddBinaryOutput(BinaryOutputPoint point) {
   point.output = true;
 
   binaryOutputs[point.address] = point;
-  points[point.tag] = otsim::msgbus::Point{point.tag, 0.0, 0};
+  tags.insert(point.tag);
 
   return true;
 }
 
 bool Outstation::AddAnalogInput(AnalogInputPoint point) {
   analogInputs[point.address] = point;
-  points[point.tag] = otsim::msgbus::Point{point.tag, 0.0, 0};
+  tags.insert(point.tag);
 
   return true;
 }
@@ -194,7 +194,7 @@ bool Outstation::AddAnalogOutput(AnalogOutputPoint point) {
   point.output = true;
 
   analogOutputs[point.address] = point;
-  points[point.tag] = otsim::msgbus::Point{point.tag, 0.0, 0};
+  tags.insert(point.tag);
 
   return true;
 }
@@ -284,7 +284,7 @@ void Outstation::HandleMsgBusStatus(const otsim::msgbus::Envelope<otsim::msgbus:
   metrics->IncrMetric("status_count");
 
   for (auto &p : env.contents.measurements) {
-    if (points.count(p.tag)) {
+    if (tags.count(p.tag)) {
       auto lock = std::unique_lock<std::mutex>(pointsMu);
 
       if (debug && points[p.tag].value != p.value) {
