@@ -136,7 +136,8 @@ private:
   std::map<std::uint16_t, AnalogInputPoint> analogInputs;
   std::map<std::uint16_t, AnalogOutputPoint> analogOutputs;
 
-  std::map<std::string, otsim::msgbus::Point> points;
+  std::set<std::string> tags;
+  std::map<std::string, otsim::msgbus::Point> points; // only tags with a value; opendnp3 marks the others RESTART
   std::set<std::string> changedTags;
   std::mutex pointsMu;
 
