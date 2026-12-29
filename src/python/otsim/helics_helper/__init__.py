@@ -511,8 +511,9 @@ class HelicsFederate(object):
     def _subscribe(self):
         for s, sub in self._subscriptions.items():
             # Reading thousands of unchanged inputs on every step is slow, so
-            # after the first read keep the value until HELICS has a new one.
-            if self.values.recv.get(s.name) is not None and not h.helicsInputIsUpdated(sub):
+            # keep the value until HELICS has a new one. Until something is
+            # published it stays None, because HELICS would return -1e49.
+            if not h.helicsInputIsUpdated(sub):
                 continue
 
             if s.type == DataType.boolean:
