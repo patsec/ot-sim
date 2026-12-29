@@ -1,4 +1,5 @@
 #include <iostream>
+#include <optional>
 
 #include "outstation.hpp"
 
@@ -307,11 +308,33 @@ uint16_t Outstation::WarmRestart() {
   return restartConfig.warm;
 }
 
+// The state a command asks for, or none if the outstation doesn't support it.
+static std::optional<bool> CommandedState(const opendnp3::ControlRelayOutputBlock& command) {
+    const bool trip  = command.tcc == opendnp3::TripCloseCode::TRIP;
+    const bool close = command.tcc == opendnp3::TripCloseCode::CLOSE;
+
+    switch (command.opType) {
+      case opendnp3::OperationType::LATCH_ON:
+        return trip ? std::nullopt : std::optional(true);
+      case opendnp3::OperationType::LATCH_OFF:
+        return close ? std::nullopt : std::optional(false);
+      case opendnp3::OperationType::PULSE_ON:
+      case opendnp3::OperationType::PULSE_OFF:
+        return trip || close ? std::optional(close) : std::nullopt;
+      default:
+        return std::nullopt;
+    }
+}
+
 opendnp3::CommandStatus Outstation::Select(const opendnp3::ControlRelayOutputBlock& arCommand, std::uint16_t aIndex) {
     if (!GetBinaryOutput(aIndex)) {
         // This is our best guess at what status to return when the address
         // being selected doesn't exist locally.
         return opendnp3::CommandStatus::OUT_OF_RANGE;
+    }
+
+    if (!CommandedState(arCommand)) {
+        return opendnp3::CommandStatus::NOT_SUPPORTED;
     }
 
     return opendnp3::CommandStatus::SUCCESS;
@@ -330,34 +353,13 @@ opendnp3::CommandStatus Outstation::Operate(const opendnp3::ControlRelayOutputBl
         return opendnp3::CommandStatus::NO_SELECT;
     }
 
-    bool val;
+    auto state = CommandedState(arCommand);
 
-    switch (arCommand.opType) {
-      case opendnp3::OperationType::LATCH_ON:
-        val = true;
-        break;
-      case opendnp3::OperationType::LATCH_OFF:
-        val = false;
-        break;
-      case opendnp3::OperationType::PULSE_OFF:
-      case opendnp3::OperationType::PULSE_ON:
-        switch(arCommand.tcc) {
-          case opendnp3::TripCloseCode::TRIP:
-            val = false;
-            break;
-          case opendnp3::TripCloseCode::CLOSE:
-            val = true;
-            break;
-          default:
-            return opendnp3::CommandStatus::NOT_SUPPORTED;
-        }
-
-        break;
-      default:
+    if (!state) {
         return opendnp3::CommandStatus::NOT_SUPPORTED;
     }
 
-    WriteBinary(aIndex, val);
+    WriteBinary(aIndex, *state);
     metrics->IncrMetric("dnp3_binary_write_count");
 
     return opendnp3::CommandStatus::SUCCESS;
